@@ -1,0 +1,7 @@
+1. Для доступа:
+   kubectl port-forward svc/{{ include "sre-app.fullname" . }} 8080:{{ .Values.service.port }}
+
+2. Health:
+   curl -i http://localhost:8080/health
+3. Metrics:
+   curl -i http://localhost:8080/metrics

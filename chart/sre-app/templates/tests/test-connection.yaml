@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "sre-app.fullname" . }}-test-connection"
+  labels:
+    app: {{ include "sre-app.name" . }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": hook-succeeded,hook-failed
+spec:
+  restartPolicy: Never
+  containers:
+    - name: wget
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - >
+          wget -S -O- "http://{{ include "sre-app.fullname" . }}:{{ .Values.service.port }}/health"

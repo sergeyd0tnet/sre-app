@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sre-app.fullname" . }}
+  labels:
+    app: {{ include "sre-app.name" . }}
+    
+spec:
+  revisionHistoryLimit: 2
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "sre-app.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "sre-app.name" . }}
+      annotations:
+        {{- if .Values.prometheus.enabled }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "{{ .Values.prometheus.port }}"
+        prometheus.io/path: "{{ .Values.prometheus.path }}"
+        {{- end }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "sre-app.serviceAccountName" . }}
+      {{- else if .Values.serviceAccount.name }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.env.PORT | default 80 }}
+          env:
+            - name: PORT
+              value: "{{ .Values.env.PORT }}"
+            - name: ADMIN_USER
+              value: "{{ .Values.env.ADMIN_USER }}"
+            - name: ADMIN_PASS
+              value: "{{ .Values.env.ADMIN_PASS }}"
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessProbe.path }}
+              port: {{ .Values.readinessProbe.port }}
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.livenessProbe.path }}
+              port: {{ .Values.livenessProbe.port }}
+            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+          resources: {{ toYaml .Values.resources | indent 12 }}
+      nodeSelector: {{ toYaml .Values.nodeSelector | indent 6 }}
+      affinity: {{ toYaml .Values.affinity | indent 6 }}
+      tolerations: {{ toYaml .Values.tolerations | indent 6 }}
