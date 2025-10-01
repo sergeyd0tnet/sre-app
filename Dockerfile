@@ -1,16 +1,13 @@
-FROM python:3.11-slim
-WORKDIR /app
-ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1
+FROM golang:1.22 AS build
+WORKDIR /src
+COPY main.go .          
+RUN go mod init example.com/sre-app
+RUN go mod tidy || true
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /out/sre-app ./main.go
 
-# зависимости
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir gunicorn
-
-# код
-COPY . .
-
-ENV PORT=3000
-EXPOSE 3000
-
-CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:3000", "app:app"]
+FROM gcr.io/distroless/base-debian12
+USER 10001:10001
+COPY --from=build /out/sre-app /sre-app
+EXPOSE 8080
+ENV PORT=8080
+ENTRYPOINT ["/sre-app"]
